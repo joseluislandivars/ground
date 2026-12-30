@@ -2,13 +2,15 @@
 
 Ground suggests exposed soil points from a drone digital surface model (DSM). Review the points on the map, then interpolate a digital terrain model (DTM) and calculate a canopy height model (CHM). The app runs locally in English, Spanish and Portuguese.
 
+[Watch the 44-second walkthrough](https://joseluislandivars.github.io/field-tools/#watch-ground) · [Explore Field Tools](https://joseluislandivars.github.io/field-tools/)
+
 ![Ground showing turquoise sample points on exposed soil between crop plots, ready for review before terrain interpolation.](docs/images/ground-points.jpg)
 
 *Ground suggested 173 points across the Athalassa trial in Cyprus. This detail shows the points over a cropped March 13, 2025 [PHENOWEX orthomosaic](https://doi.org/10.5281/zenodo.23529043) by Sajjad et al. (2026), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 ## Run locally
 
-Download and extract the [private ZIP](https://github.com/joseluislandivars/ground/archive/refs/heads/main.zip) while signed in to GitHub, or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
+Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/archive/refs/heads/main.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
 
 The first launch needs internet access to install dependencies and, if needed, Node.js 24. The app uses the loopback address, normally [127.0.0.1:4723](http://127.0.0.1:4723). Inputs and processing stay in the browser. The satellite basemap requests tiles from Esri, which can reveal the area being viewed. Hide the basemap to work without tiles.
 
@@ -47,7 +49,7 @@ The model assumes a dominant spacing and one representative height. Separate fie
 ### Data and software
 
 - Sajjad, N., Kamilaris, A., Pallides, A., & Padubidri, C. (2026). [UAV-LiDAR Dataset for High-Throughput Phenotyping of Triticale and Durum Wheat Genotypes in Athalassa, Cyprus (2024–2025)](https://doi.org/10.5281/zenodo.23529043). Zenodo, record 23529043. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-  For a development check, the March 13 RGB image was clipped with a 2 m margin and the DSM and supplied DTM were bilinearly resampled to its 1.06 cm grid. Across 80 plot polygons, mean terrain differences from the supplied DTM were −0.117 m with RGB and −0.078 m with DSM alone. This comparison does not establish independent accuracy. The preview shows Ground’s point overlay on the cropped RGB image. The source rasters and reference polygons are excluded from this repository. The bundled samples are synthetic.
+  For a development check, the March 13 RGB image was clipped with a 2 m margin and the DSM and supplied DTM were bilinearly resampled to its 1.06 cm grid. Across 80 plot polygons, mean terrain differences from the supplied DTM were −0.117 m with RGB and −0.078 m with DSM alone. This comparison does not establish independent accuracy. The preview and walkthrough show Ground’s point overlay on the cropped RGB image. The walkthrough also shows terrain and canopy heights generated in Ground. The source rasters and reference polygons are excluded from this repository. The bundled samples are synthetic.
 - Landivar Scott, J. L. (2026). [Trace](https://github.com/joseluislandivars/trace/tree/9c92c6f87461200ed14f17cf8bd6cc512c10d904). GitHub, revision 9c92c6f, MIT.
   Ground adapts the launcher, map controls, visual styling and raster preview reader.
 - Agafonkin, V., & Mapbox contributors (2026). [Delaunator](https://github.com/mapbox/delaunator), v5.1.0. Mapbox, ISC.
@@ -59,7 +61,7 @@ The model assumes a dominant spacing and one representative height. Separate fie
 
 ## How to cite
 
-Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground) (v1.0.0) [Computer software]. Private testing release.
+Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground) (v1.0.0) [Computer software].
 
 ## Checks
 
