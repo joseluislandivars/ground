@@ -20,6 +20,10 @@ try {
   const root = process.env.EXAMPLE || "public/sample";
   await inputs.first().setInputFiles(root + "/DSM.tif");
   if (!process.env.ONLY_DSM) await inputs.last().setInputFiles(root + "/RGB.tif");
+  await page.waitForFunction(() => {
+    const find = [...document.querySelectorAll("button")].find((el) => el.textContent === "Find ground points");
+    return find && !find.disabled;
+  });
   async function wait(name) {
     await button(name).or(page.locator("section [role=alert]")).waitFor({ timeout: 90000 });
     if (await page.locator("section [role=alert]").count())

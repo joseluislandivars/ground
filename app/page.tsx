@@ -4,6 +4,7 @@ import { Info, X, Undo2 } from "lucide-react";
 import { useDocumentLanguage, useT } from "@/components/locale";
 import { LocalRun } from "@/components/local-run";
 import { Field, projection } from "@/components/map/field";
+import { inspect } from "@/lib/inspect";
 import type { Grid, GroundPoint } from "@/lib/terrain";
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -79,6 +80,7 @@ function FileSlot({
 type Layer = { url: string; lo?: number; hi?: number };
 type Result = { dtm: Blob; chm: Blob; coverage: number; negative: number };
 const errors: Record<string, string> = {
+  tiff: "Choose a TIFF or BigTIFF file.",
   grid: "Use a north-up UTM GeoTIFF in metres.",
   dsm: "Choose a single-band DSM with elevations in metres.",
   rgb: "Choose an 8-bit RGB GeoTIFF.",
@@ -86,12 +88,26 @@ const errors: Record<string, string> = {
   outside: "Choose a valid DSM pixel.",
   empty: "No usable elevations found.",
   few: "Add points around the field and in large gaps.",
+  read: "Could not read or process this raster. Check the files and try again.",
 };
+function failText(error: unknown) {
+  return errors[error instanceof Error ? error.message : "read"] ?? errors.read;
+}
+function paint(rgba: Uint8ClampedArray, w: number, h: number, lo?: number, hi?: number): Layer {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  return { url: c.toDataURL(), lo, hi };
+}
 export default function Ground() {
   useDocumentLanguage();
   const t = useT();
   const [dsm, setDsm] = useState<File | null>(null),
     [rgb, setRgb] = useState<File | null>(null);
+  const [dsmGrid, setDsmGrid] = useState<Grid>();
+  const [rgbGrid, setRgbGrid] = useState<Grid>();
+  const [preview, setPreview] = useState<Layer>();
   const [grid, setGrid] = useState<Grid>();
   const [beds, setBeds] = useState<{ spacing: number; height: number }>();
   const [points, setPoints] = useState<GroundPoint[]>([]);
@@ -102,14 +118,21 @@ export default function Ground() {
   const [busy, setBusy] = useState(false),
     [pct, setPct] = useState(0),
     [error, setError] = useState("");
+  const [issue, setIssue] = useState({ dsm: "", rgb: "" });
   const [visible, show] = useState(true);
   const worker = useRef<Worker | null>(null);
+  const previewWorker = useRef<Worker | null>(null);
+  const dsmChoice = useRef(0);
+  const rgbChoice = useRef(0);
   const update = (next: GroundPoint[]) => {
     setPast((p) => [...p.slice(-19), points]);
     setPoints(next);
     setError("");
   };
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => () => {
+    worker.current?.terminate();
+    previewWorker.current?.terminate();
+  }, []);
   function clear() {
     worker.current?.terminate();
     worker.current = null;
@@ -123,8 +146,54 @@ export default function Ground() {
     setBusy(false);
     show(true);
   }
+  function stopPreview() {
+    previewWorker.current?.terminate();
+    previewWorker.current = null;
+    setPreview(undefined);
+  }
+  async function choose(kind: "dsm" | "rgb", file: File | null) {
+    const ticket = kind === "dsm" ? dsmChoice : rgbChoice;
+    const id = ++ticket.current;
+    clear();
+    if (kind === "dsm") {
+      stopPreview();
+      setDsm(file);
+      setDsmGrid(undefined);
+    } else {
+      setRgb(file);
+      setRgbGrid(undefined);
+    }
+    setIssue((current) => ({ ...current, [kind]: "" }));
+    if (!file) return;
+    try {
+      const next = await inspect(file, kind);
+      if (ticket.current !== id) return;
+      if (kind === "dsm") setDsmGrid(next);
+      else setRgbGrid(next);
+    } catch (e) {
+      if (ticket.current !== id) return;
+      setIssue((current) => ({ ...current, [kind]: failText(e) }));
+    }
+  }
+  useEffect(() => {
+    if (!dsm || !dsmGrid) return;
+    const job = new Worker(new URL("../workers/preview.ts", import.meta.url));
+    previewWorker.current = job;
+    job.onmessage = ({ data: m }) => {
+      if (previewWorker.current !== job) return;
+      if (m.type === "preview") setPreview(paint(m.rgba, m.w, m.h, m.lo, m.hi));
+    };
+    job.onerror = () => {
+      if (previewWorker.current === job) setPreview(undefined);
+    };
+    job.postMessage(dsm);
+    return () => {
+      job.terminate();
+      if (previewWorker.current === job) previewWorker.current = null;
+    };
+  }, [dsm, dsmGrid]);
   function run(type: "detect" | "build" | "add", x?: number, y?: number) {
-    if (!dsm || busy) return;
+    if (!dsm || busy || !ready) return;
     if (type === "detect") {
       clear();
       worker.current = new Worker(new URL("../workers/ground.ts", import.meta.url));
@@ -157,21 +226,18 @@ export default function Ground() {
         if (!points.some((p) => p.x === m.point.x && p.y === m.point.y)) update([...points, m.point]);
         return;
       }
-      const img = (p: { rgba: Uint8ClampedArray; lo?: number; hi?: number }): Layer => {
-        const c = document.createElement("canvas");
-        c.width = m.w;
-        c.height = m.h;
-        c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(p.rgba), m.w, m.h), 0, 0);
-        return { url: c.toDataURL(), lo: p.lo, hi: p.hi };
-      };
       if (m.type === "ready") {
         setGrid(m.g);
         setBeds(m.beds);
         setPoints(m.points);
-        setLayers({ DSM: img(m.dsm), ...(m.rgb ? { RGB: img({ rgba: m.rgb }) } : {}) });
+        setLayers({ DSM: paint(m.dsm.rgba, m.w, m.h, m.dsm.lo, m.dsm.hi), ...(m.rgb ? { RGB: paint(m.rgb, m.w, m.h) } : {}) });
         setLayer(m.rgb ? "RGB" : "DSM");
       } else {
-        setLayers((prev) => ({ ...prev, DTM: img(m.terrain), CHM: img(m.canopy) }));
+        setLayers((prev) => ({
+          ...prev,
+          DTM: paint(m.terrain.rgba, m.w, m.h, m.terrain.lo, m.terrain.hi),
+          CHM: paint(m.canopy.rgba, m.w, m.h, m.canopy.lo, m.canopy.hi),
+        }));
         setLayer("DTM");
         setResult({ dtm: m.dtm, chm: m.chm, coverage: m.coverage, negative: m.negative });
         show(false);
@@ -179,7 +245,10 @@ export default function Ground() {
     };
     job.postMessage(type === "detect" ? { type, dsm, rgb } : type === "add" ? { type, x, y } : { type, points });
   }
-  const active = layers[layer];
+  const ready = !!dsmGrid && (!rgb || !!rgbGrid) && (!rgbGrid || !dsmGrid || rgbGrid.epsg === dsmGrid.epsg);
+  const mapGrid = grid ?? dsmGrid;
+  const active = layers[layer] ?? (!grid && preview ? preview : undefined);
+  const alert = error || issue.dsm || issue.rgb || (dsmGrid && rgbGrid && dsmGrid.epsg !== rgbGrid.epsg ? errors.align : "");
   const base = (dsm?.name ?? "field").replace(/(?:_dsm)?\.tiff?$/i, "");
   function savePoints() {
     const crs = projection(grid!);
@@ -198,7 +267,7 @@ export default function Ground() {
     <main className="relative h-dvh">
       <Field
         detailFile={layer === "RGB" && !busy ? rgb : null}
-        grid={grid}
+        grid={mapGrid}
         url={active?.url}
         points={visible ? points : []}
         edit={edit}
@@ -218,28 +287,16 @@ export default function Ground() {
               hint={t(errors.dsm)}
               file={dsm}
               accept=".tif,.tiff"
-              onFile={(file) => {
-                clear();
-                setDsm(file);
-              }}
-              onClear={() => {
-                clear();
-                setDsm(null);
-              }}
+              onFile={(file) => void choose("dsm", file)}
+              onClear={() => void choose("dsm", null)}
             />
             <FileSlot
               label={t("RGB orthomosaic (optional)")}
               hint={t("Use aligned imagery to exclude green vegetation.")}
               file={rgb}
               accept=".tif,.tiff"
-              onFile={(file) => {
-                clear();
-                setRgb(file);
-              }}
-              onClear={() => {
-                clear();
-                setRgb(null);
-              }}
+              onFile={(file) => void choose("rgb", file)}
+              onClear={() => void choose("rgb", null)}
             />
             {!grid && <p>{t("Use a UTM DSM in metres. RGB helps find and review bare soil. All elevations come from the DSM.")}</p>}
           </fieldset>
@@ -337,9 +394,9 @@ export default function Ground() {
               )}
             </div>
           )}
-          {error && (
+          {alert && (
             <p role="alert" className="text-red-700 px-4 py-2">
-              {t(error)}
+              {t(alert)}
             </p>
           )}
           <div className="px-4 pb-3 pt-1">
@@ -362,7 +419,7 @@ export default function Ground() {
             ) : (
               <button
                 className="primary"
-                disabled={!dsm || (!!grid && points.length < 3)}
+                disabled={!ready || (!!grid && points.length < 3)}
                 onClick={() => run(grid ? "build" : "detect")}
               >
                 {t(grid ? "Interpolate DTM" : "Find ground points")}
