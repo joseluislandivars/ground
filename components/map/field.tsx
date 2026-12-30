@@ -1,4 +1,5 @@
 "use client";
+import { watchDetail } from "@/lib/detail";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Map, ScaleControl, setWorkerUrl, LngLatBounds, type MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
@@ -45,6 +46,7 @@ function fit(map: Map, g: Grid) {
   });
 }
 export function Field({
+  detailFile,
   grid,
   url,
   points,
@@ -52,6 +54,7 @@ export function Field({
   onAdd,
   onRemove,
 }: {
+  detailFile: File | null;
   grid?: Grid;
   url?: string;
   points: GroundPoint[];
@@ -107,6 +110,9 @@ export function Field({
       }
     };
   }, [grid, url, map]);
+  useEffect(() => {
+    if (detailFile && map && grid && url) return watchDetail(map, detailFile, corners(grid), "surface", grid, url);
+  }, [detailFile, grid, url, map]);
   useEffect(() => {
     if (!map) return;
     const crs = grid && projection(grid);

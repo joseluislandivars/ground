@@ -197,6 +197,7 @@ export default function Ground() {
   return (
     <main className="relative h-dvh">
       <Field
+        detailFile={layer === "RGB" && !busy ? rgb : null}
         grid={grid}
         url={active?.url}
         points={visible ? points : []}

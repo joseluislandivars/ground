@@ -8,16 +8,20 @@ Ground suggests exposed soil points from a drone digital surface model (DSM). Re
 
 *Ground suggested 173 points across the Athalassa trial in Cyprus. This detail shows the points over a cropped March 13, 2025 [PHENOWEX orthomosaic](https://doi.org/10.5281/zenodo.23529043) by Sajjad et al. (2026), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
+## Map detail
+
+Pause after zooming in to see a sharper window on compatible 8-bit RGB GeoTIFFs. The app uses the available processor and memory hints to limit the window to 1,280–2,304 pixels per side. It reads only the needed region, using a suitable overview when available. If the source blocks are too large, the overview stays visible. Zoom in further or use a tiled GeoTIFF with overviews for very large mosaics. The detail layer is for viewing only and pauses during processing.
+
 ## Run locally
 
-Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/releases/download/v1.1.0/ground-1.1.0.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
+Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/releases/download/v1.2.0/ground-1.2.0.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
 
 The first launch needs internet access to install dependencies and, if needed, Node.js 24. The app uses the loopback address, normally [127.0.0.1:4723](http://127.0.0.1:4723). Inputs and processing stay in the browser. The satellite basemap requests tiles from Esri, which can reveal the area being viewed. Hide the basemap to work without tiles.
 
 ## Make a terrain model
 
 1. Choose a single-band DSM GeoTIFF with elevations in metres. Optionally add a matching 8-bit RGB orthomosaic GeoTIFF to help screen vegetation. Try the simulated files in [public/sample](public/sample) first.
-2. Select **Find ground points**. Look for exposed soil throughout the field and along its edges. Click a suspect point to remove it or click exposed soil to add a DSM sample. Use **Undo** to reverse an edit. Aim for at least 30 well-distributed points.
+2. Select **Find ground points**. Look for exposed soil throughout the field and along its edges. Click a suspect point to remove it or click exposed soil to add a DSM sample. Use **Undo** to reverse an edit. Aim for at least 30 well-distributed points. Under closed canopy, a DSM alone can mistake a flat patch of vegetation for soil. Use aligned RGB when available and review interior points before interpolating.
 3. If Ground detects raised beds, it shows the estimated spacing and height automatically. If it detects rows but cannot estimate the bed height, it warns you and keeps ordinary point interpolation. Select **Interpolate DTM**. Check coverage, look for gaps and review negative heights. Choose **Review points** to adjust the samples and interpolate again.
 4. Save the terrain and canopy height GeoTIFFs or export the points as WGS84 GeoJSON with elevation in `elev_m`.
 
@@ -63,7 +67,7 @@ The model assumes a dominant spacing and one representative height. Separate fie
 
 ## How to cite
 
-Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground/releases/tag/v1.1.0) (v1.1.0) [Computer software].
+Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground/releases/tag/v1.2.0) (v1.2.0) [Computer software].
 
 ## Checks
 
