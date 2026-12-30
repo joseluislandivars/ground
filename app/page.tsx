@@ -317,7 +317,7 @@ export default function Ground() {
                     {(result.negative * 100).toFixed(1)}% {t("negative heights")}
                   </p>
                   <p className="warn">
-                    {t("Gaps outside supported triangles remain NoData. CHM keeps negative values.")}
+                    {t("Check wide spans between points. Areas outside the mesh stay NoData. CHM keeps negative values.")}
                   </p>
                   <div className="flex gap-1">
                     <button className="chip flex-1" onClick={() => downloadBlob(result.dtm, base + "_dtm.tif")}>

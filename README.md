@@ -25,7 +25,7 @@ Use north-up, pixel-is-area rasters in the same UTM CRS (WGS 84 north or south, 
 
 A worker samples up to 1,800 pixels along the longest side for detection. It divides the scene into cells with a nominal size of 3 m or the longest ground dimension divided by 85, whichever is greater. RGB screening excludes dark, green and blue-dominant pixels. At least 75% of a candidate's 3 × 3 neighborhood must pass the screen and agree in elevation within 8 cm. Ground favors the 15th percentile of eligible DSM elevations in either mode. The optional orthomosaic only screens candidates and provides a visual check. Changing the eligible points can change the surface. Given the same reviewed points, the interpolation is identical. It balances elevation with spatial coverage, favors perimeter samples at the edges, and rejects local elevation outliers. These thresholds are local design choices.
 
-Ground triangulates the reviewed points in projected coordinates and linearly interpolates elevation at each native DSM pixel center. A triangle needs three non-collinear points. Edges longer than four nominal cell widths disqualify a triangle. Missing DSM cells and unsupported areas remain NoData (−9999). Both Float32 GeoTIFFs retain the DSM grid and CRS. CHM equals DSM minus DTM, including negative differences. Coverage uses valid DSM pixels as the denominator. The negative fraction uses covered pixels.
+Ground triangulates the reviewed points in projected coordinates and linearly interpolates elevation at each native DSM pixel center. Ground groups samples connected by a chain of triangle edges no longer than four nominal cell widths each. It keeps each triangle whose three vertices belong to the same group. This lets the surface span a planted block when nearby samples connect around it along the alleys. Triangles between disconnected groups are omitted. Wide spans can smooth over real terrain changes, even across a concave field edge. Check those areas against exposed soil and add points where possible. Missing DSM cells and unsupported areas remain NoData (−9999). Both Float32 GeoTIFFs retain the DSM grid and CRS. CHM equals DSM minus DTM, including negative differences. Coverage uses valid DSM pixels as the denominator. The negative fraction uses covered pixels.
 
 ### Automatic raised beds
 
@@ -42,7 +42,7 @@ The model assumes a dominant spacing and one representative height. Separate fie
 ### Papers and books
 
 - Landivar Scott, J. L., Reyes, E. J., Ramos, J. U., Bhandari, M., Landivar, J. A., & Gaona, F. M. (2026). [Unmanned Aircraft Systems (UAS) Manual. A Guide to Collecting and Processing UAS Data for Agriculture Applications](https://search.worldcat.org/search?q=bn%3A9798234008572). Texas A&M AgriLife Research and Extension Center, Corpus Christi. SCSC-PU-253, April revision, §5.8, pp. 54–55. ISBN 979-8-234-00857-2.
-  Ground adapts the manual's point distribution, DSM sampling, TIN interpolation, matching grid and canopy height workflow. Automatic point selection and the gap limit were developed for this app.
+  Ground adapts the manual's point distribution, DSM sampling, TIN interpolation, matching grid and canopy height workflow. Automatic point selection and the connectivity rule were developed for this app.
 
 ### Data and software
 
@@ -51,7 +51,7 @@ The model assumes a dominant spacing and one representative height. Separate fie
 - Landivar Scott, J. L. (2026). [Trace](https://github.com/joseluislandivars/trace/tree/9c92c6f87461200ed14f17cf8bd6cc512c10d904). GitHub, revision 9c92c6f, MIT.
   Ground adapts the launcher, map controls, visual styling and raster preview reader.
 - Agafonkin, V., & Mapbox contributors (2026). [Delaunator](https://github.com/mapbox/delaunator), v5.1.0. Mapbox, ISC.
-  Delaunator supplies triangle indices. Ground implements edge filtering and barycentric interpolation.
+  Delaunator supplies triangle indices. Ground groups connected samples, filters triangles and interpolates elevations using barycentric coordinates.
 - Schindler, F., & contributors. [GeoTIFF.js](https://github.com/geotiffjs/geotiff.js), v3.0.5. GitHub, MIT.
   Reads georeferencing, preview samples and full-resolution DSM strips. Ground writes the output rasters.
 - MapLibre contributors. [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), v6.20.0. MapLibre, BSD-3-Clause.

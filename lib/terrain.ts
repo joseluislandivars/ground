@@ -97,12 +97,24 @@ export function tin(points: GroundPoint[], cell: number) {
     (p) => p.y,
   ).triangles;
   const faces: [GroundPoint, GroundPoint, GroundPoint][] = [];
-  const far = (p: GroundPoint, q: GroundPoint) => Math.hypot(p.x - q.x, p.y - q.y) > cell * 4;
+  // Link nearby samples along alleys and headlands. A triangle may span a
+  // wider planted block if its corners are connected around the block.
+  const parent = points.map((_, i) => i);
+  function root(i: number) {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  }
+  for (let i = 0; i < indices.length; i++) {
+    const a = indices[i], b = indices[i % 3 === 2 ? i - 2 : i + 1];
+    const p = points[a], q = points[b];
+    if (Math.hypot(p.x - q.x, p.y - q.y) <= cell * 4) parent[root(a)] = root(b);
+  }
   for (let i = 0; i < indices.length; i += 3) {
-    const a = points[indices[i]],
-      b = points[indices[i + 1]],
-      c = points[indices[i + 2]];
-    if (!far(a, b) && !far(a, c) && !far(b, c)) faces.push([a, b, c]);
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    if (root(a) === root(b) && root(a) === root(c)) faces.push([points[a], points[b], points[c]]);
   }
   return faces;
 }

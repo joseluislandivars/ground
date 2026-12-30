@@ -55,3 +55,23 @@ it("uses the same DSM elevations with or without an all-soil orthomosaic", () =>
   expect(dsm.points.length).toBeGreaterThan(30);
   expect(detect(g, { ...sample, rgb }).points).toEqual(dsm.points);
 });
+
+it("fills a wide plot connected around its perimeter, keeping separate fields apart", () => {
+  const grid = { ...g, width: 60, height: 25, dx: 1, dy: 1 };
+  const points = [];
+  for (let x = 2; x <= 20; x += 3)
+    for (let y = 2; y <= 20; y += 3) {
+      if (x !== 2 && x !== 20 && y !== 2 && y !== 20) continue;
+      for (const col of [x, x + 36]) {
+        const p = pixel(grid, col, y);
+        points.push({ ...p, z: plane(p.x, p.y) });
+      }
+    }
+  const data = terrainStrip(grid, tin(points, 3), 0, grid.height);
+  for (let y = 0; y < grid.height; y++)
+    for (let x = 0; x < grid.width; x++) {
+      const p = pixel(grid, x, y);
+      const inside = y >= 2 && y <= 20 && ((x >= 2 && x <= 20) || (x >= 38 && x <= 56));
+      expect(data[y * grid.width + x]).toBeCloseTo(inside ? plane(p.x, p.y) : NODATA, 5);
+    }
+});
