@@ -1,4 +1,5 @@
 import Delaunator from "delaunator";
+import { lift, type Relief } from "./beds";
 
 export type Grid = { width: number; height: number; west: number; north: number; dx: number; dy: number; epsg: number };
 export type GroundPoint = { x: number; y: number; z: number; manual?: boolean };
@@ -106,8 +107,18 @@ export function tin(points: GroundPoint[], cell: number) {
   return faces;
 }
 
+// Remove local relief before fitting the base. Restoring it after interpolation
+// keeps reviewed DSM points fixed, including manually added crest samples.
+export function basePoints(g: Grid, points: GroundPoint[], relief?: Relief) {
+  if (!relief) return points;
+  return points.map(p => ({
+    ...p,
+    z: p.z - lift(relief, (p.x - g.west) / (g.width * g.dx), (g.north - p.y) / (g.height * g.dy)),
+  }));
+}
+
 // Evaluate barycentric heights at pixel centers, one strip at a time.
-export function terrainStrip(g: Grid, faces: ReturnType<typeof tin>, row: number, height: number) {
+export function terrainStrip(g: Grid, faces: ReturnType<typeof tin>, row: number, height: number, relief?: Relief) {
   const out = new Float32Array(g.width * height).fill(NODATA);
   for (const [a, b, c] of faces) {
     const y0 = Math.max(row, Math.floor((g.north - Math.max(a.y, b.y, c.y)) / g.dy));
@@ -129,6 +140,15 @@ export function terrainStrip(g: Grid, faces: ReturnType<typeof tin>, row: number
           v = (dy * bx - dx * by) / det;
         if (u >= -1e-8 && v >= -1e-8 && u + v <= 1.00000001)
           out[(y - row) * g.width + x] = a.z + u * (b.z - a.z) + v * (c.z - a.z);
+      }
+    }
+  }
+  if (relief) {
+    for (let y = 0; y < height; y++) {
+      const v = (row + y + 0.5) / g.height;
+      for (let x = 0; x < g.width; x++) {
+        const i = y * g.width + x;
+        if (out[i] !== NODATA) out[i] += lift(relief, (x + 0.5) / g.width, v);
       }
     }
   }

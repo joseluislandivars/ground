@@ -16,7 +16,7 @@ The first launch needs internet access to install dependencies and, if needed, N
 
 1. Choose a single-band DSM GeoTIFF with elevations in metres. Optionally add a matching 8-bit RGB orthomosaic GeoTIFF to help screen vegetation. Try the simulated files in [public/sample](public/sample) first.
 2. Select **Find ground points**. Look for exposed soil throughout the field and along its edges. Click a suspect point to remove it or click exposed soil to add a DSM sample. Use **Undo** to reverse an edit. Aim for at least 30 well-distributed points.
-3. Select **Interpolate DTM**. Check coverage, look for gaps and review negative heights. Choose **Review points** to adjust the samples and interpolate again.
+3. If Ground detects raised beds, it shows the estimated spacing and height automatically. If it detects rows but cannot estimate the bed height, it warns you and keeps ordinary point interpolation. Select **Interpolate DTM**. Check coverage, look for gaps and review negative heights. Choose **Review points** to adjust the samples and interpolate again.
 4. Save the terrain and canopy height GeoTIFFs or export the points as WGS84 GeoJSON with elevation in `elev_m`.
 
 Use north-up, pixel-is-area rasters in the same UTM CRS (WGS 84 north or south, or NAD83 north). RGB pixel size can differ. Confirm vertical units and image alignment before processing. Large files may exceed browser memory.
@@ -27,7 +27,15 @@ A worker samples up to 1,800 pixels along the longest side for detection. It div
 
 Ground triangulates the reviewed points in projected coordinates and linearly interpolates elevation at each native DSM pixel center. A triangle needs three non-collinear points. Edges longer than four nominal cell widths disqualify a triangle. Missing DSM cells and unsupported areas remain NoData (−9999). Both Float32 GeoTIFFs retain the DSM grid and CRS. CHM equals DSM minus DTM, including negative differences. Coverage uses valid DSM pixels as the denominator. The negative fraction uses covered pixels.
 
-Dense canopy, standing water, shadows, ditches and steep slopes can produce false ground points. On raised beds, soil samples in furrows can make the interpolated terrain too low under plants and inflate canopy heights. Check the row crests against a bare-soil flight taken after bed formation. Prefer that terrain model if the beds have stayed intact. Check against surveyed elevations before relying on small height differences. The point count alone cannot establish accuracy.
+### Automatic raised beds
+
+Ground estimates a dominant row direction from DSM slopes on the detection grid. It looks for repeating cross-row slopes roughly 0.45–2.4 m apart with at least eight samples per cycle. Within a window about three rows wide, it locates crests and furrows using the local phase of the repeating slope. Areas without a clear signal receive little or no correction.
+
+To estimate height, Ground looks for gently rounded cross sections with two lower furrows and sloping shoulders. It requires at least 30 candidate crests across 12 or more spatial cells, covering at least 2% of the inspected profiles. It uses the median rise in short gaps between taller plants when enough are visible, otherwise the median of the accepted profiles. These are local heuristics. The optional RGB image does not supply any bed measurements.
+
+Ground subtracts the estimated relief at each reviewed point, triangulates the underlying surface, then restores the rounded profile at each supported DSM pixel. This preserves the original point elevations and avoids adding a bed twice. The GeoJSON always contains the measured elevations.
+
+The model assumes a dominant spacing and one representative height. Separate fields with different bed systems before processing. Short, rounded vegetation can resemble beds, and dense canopy can hide them. Standing water, shadows, ditches and steep slopes can also produce false ground points. Compare the crests with a bare-soil flight after bed formation when available. Check against surveyed elevations before relying on small height differences.
 
 ## Research and sources
 

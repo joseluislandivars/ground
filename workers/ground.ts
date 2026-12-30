@@ -1,12 +1,14 @@
 import { fromBlob, type GeoTIFFImage } from "geotiff";
 import { readPreview } from "@/lib/preview";
-import { detect, tin, terrainStrip, pixel, NODATA, type Grid, type GroundPoint } from "@/lib/terrain";
+import { findBeds, type Relief } from "@/lib/beds";
+import { basePoints, detect, tin, terrainStrip, pixel, NODATA, type Grid, type GroundPoint } from "@/lib/terrain";
 import { compress, geoTiff } from "@/lib/tiff";
 
 type Request =
   | { type: "detect"; dsm: File; rgb?: File }
   | { type: "add"; x: number; y: number }
   | { type: "build"; points: GroundPoint[] };
+let relief: Relief | undefined;
 let image: GeoTIFFImage, g: Grid, w: number, h: number, cell: number;
 const send = (data: object) => self.postMessage(data);
 function grid(im: GeoTIFFImage): Grid {
@@ -99,8 +101,10 @@ async function load(dsm: File, rgb?: File) {
     if (!overlap) throw Error("align");
   }
   const result = detect(g, { w, h, z, rgb: pixels });
+  const beds = findBeds(g, { w, h, z });
+  relief = beds?.relief;
   cell = result.cell;
-  send({ type: "ready", g, w, h, points: result.points, dsm: render(z), rgb: pixels });
+  send({ type: "ready", beds: beds && { spacing: beds.spacing, height: beds.height }, g, w, h, points: result.points, dsm: render(z), rgb: pixels });
 }
 async function add(x: number, y: number) {
   const c = Math.floor((x - g.west) / g.dx),
@@ -111,7 +115,7 @@ async function add(x: number, y: number) {
   send({ type: "added", point: { ...pixel(g, c, r), z, manual: true } });
 }
 async function build(points: GroundPoint[]) {
-  const faces = tin(points, cell);
+  const faces = tin(basePoints(g, points, relief), cell);
   if (!faces.length) throw Error("few");
   const rows = Math.min(256, Math.max(1, Math.floor(4_000_000 / g.width)));
   const none = image.getGDALNoData(),
@@ -126,7 +130,7 @@ async function build(points: GroundPoint[]) {
   for (let r = 0; r < g.height; r += rows) {
     const n = Math.min(rows, g.height - r);
     const raw = await image.readRasters({ window: [0, r, g.width, r + n], samples: [0], interleave: true });
-    const ground = terrainStrip(g, faces, r, n);
+    const ground = terrainStrip(g, faces, r, n, relief);
     const heights = new Float32Array(n * g.width).fill(NODATA);
     for (let i = 0; i < ground.length; i++) {
       if (!valid(raw[i], none)) {

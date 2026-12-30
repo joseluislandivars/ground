@@ -93,6 +93,7 @@ export default function Ground() {
   const [dsm, setDsm] = useState<File | null>(null),
     [rgb, setRgb] = useState<File | null>(null);
   const [grid, setGrid] = useState<Grid>();
+  const [beds, setBeds] = useState<{ spacing: number; height: number }>();
   const [points, setPoints] = useState<GroundPoint[]>([]);
   const [past, setPast] = useState<GroundPoint[][]>([]);
   const [layers, setLayers] = useState<Record<string, Layer>>({});
@@ -113,6 +114,7 @@ export default function Ground() {
     worker.current?.terminate();
     worker.current = null;
     setGrid(undefined);
+    setBeds(undefined);
     setLayers({});
     setResult(undefined);
     setPast([]);
@@ -164,6 +166,7 @@ export default function Ground() {
       };
       if (m.type === "ready") {
         setGrid(m.g);
+        setBeds(m.beds);
         setPoints(m.points);
         setLayers({ DSM: img(m.dsm), ...(m.rgb ? { RGB: img({ rgba: m.rgb }) } : {}) });
         setLayer(m.rgb ? "RGB" : "DSM");
@@ -278,6 +281,18 @@ export default function Ground() {
                   </button>
                 </div>
               </div>
+              {beds && (
+                beds.height ? (
+                  <p>
+                    {t("Raised beds")} · {beds.spacing.toFixed(2)} {t("m apart")} · {Math.round(beds.height * 100)}{" "}
+                    {t("cm high (estimated)")}
+                  </p>
+                ) : (
+                  <p className="warn">
+                    {t("Rows detected. Bed height unclear. Using point interpolation only. Check a bare-soil flight.")}
+                  </p>
+                )
+              )}
               {!result && (
                 <>
                   <p>
