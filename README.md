@@ -10,7 +10,7 @@ Ground suggests exposed soil points from a drone digital surface model (DSM). Re
 
 ## Run locally
 
-Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/archive/refs/heads/main.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
+Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/releases/download/v1.1.0/ground-1.1.0.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
 
 The first launch needs internet access to install dependencies and, if needed, Node.js 24. The app uses the loopback address, normally [127.0.0.1:4723](http://127.0.0.1:4723). Inputs and processing stay in the browser. The satellite basemap requests tiles from Esri, which can reveal the area being viewed. Hide the basemap to work without tiles.
 
@@ -28,6 +28,8 @@ Use north-up, pixel-is-area rasters in the same UTM CRS (WGS 84 north or south, 
 A worker samples up to 1,800 pixels along the longest side for detection. It divides the scene into cells with a nominal size of 3 m or the longest ground dimension divided by 85, whichever is greater. RGB screening excludes dark, green and blue-dominant pixels. At least 75% of a candidate's 3 × 3 neighborhood must pass the screen and agree in elevation within 8 cm. Ground favors the 15th percentile of eligible DSM elevations in either mode. The optional orthomosaic only screens candidates and provides a visual check. Changing the eligible points can change the surface. Given the same reviewed points, the interpolation is identical. It balances elevation with spatial coverage, favors perimeter samples at the edges, and rejects local elevation outliers. These thresholds are local design choices.
 
 Ground triangulates the reviewed points in projected coordinates and linearly interpolates elevation at each native DSM pixel center. Ground groups samples connected by a chain of triangle edges no longer than four nominal cell widths each. It keeps each triangle whose three vertices belong to the same group. This lets the surface span a planted block when nearby samples connect around it along the alleys. Triangles between disconnected groups are omitted. Wide spans can smooth over real terrain changes, even across a concave field edge. Check those areas against exposed soil and add points where possible. Missing DSM cells and unsupported areas remain NoData (−9999). Both Float32 GeoTIFFs retain the DSM grid and CRS. CHM equals DSM minus DTM, including negative differences. Coverage uses valid DSM pixels as the denominator. The negative fraction uses covered pixels.
+
+**Local processing.** Ground divides full-resolution interpolation and compression into horizontal strips. It selects one to four workers using browser CPU and memory estimates and the size of TIFF blocks. It places each strip at its original row and retries failed or unresponsive helpers’ work locally. The strip budget excludes previews and compressed outputs. Very large files can still exceed browser memory.
 
 ### Automatic raised beds
 
@@ -61,7 +63,7 @@ The model assumes a dominant spacing and one representative height. Separate fie
 
 ## How to cite
 
-Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground) (v1.0.0) [Computer software].
+Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground/releases/tag/v1.1.0) (v1.1.0) [Computer software].
 
 ## Checks
 

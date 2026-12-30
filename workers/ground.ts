@@ -1,13 +1,16 @@
 import { fromBlob, type GeoTIFFImage } from "geotiff";
 import { readPreview } from "@/lib/preview";
 import { findBeds, type Relief } from "@/lib/beds";
-import { basePoints, detect, tin, terrainStrip, pixel, NODATA, type Grid, type GroundPoint } from "@/lib/terrain";
-import { compress, geoTiff } from "@/lib/tiff";
+import { basePoints, detect, tin, pixel, type Grid, type GroundPoint } from "@/lib/terrain";
+import { geoTiff } from "@/lib/tiff";
+import { stripPlan } from "@/lib/strip-plan";
+import { makeStrip, valid, type StripJob, type StripResult } from "@/lib/strip";
 
 type Request =
   | { type: "detect"; dsm: File; rgb?: File }
   | { type: "add"; x: number; y: number }
   | { type: "build"; points: GroundPoint[] };
+let source: File;
 let relief: Relief | undefined;
 let image: GeoTIFFImage, g: Grid, w: number, h: number, cell: number;
 const send = (data: object) => self.postMessage(data);
@@ -29,9 +32,6 @@ function grid(im: GeoTIFFImage): Grid {
   )
     throw Error("grid");
   return { width: im.getWidth(), height: im.getHeight(), west, north, dx, dy: -sy, epsg };
-}
-function valid(v: number, none: number | null) {
-  return Number.isFinite(v) && v !== none;
 }
 function render(z: Float32Array) {
   const sorted = z.filter(Number.isFinite).sort();
@@ -64,6 +64,7 @@ async function preview(im: GeoTIFFImage, channels: number[], from: number, to: n
   );
 }
 async function load(dsm: File, rgb?: File) {
+  source = dsm;
   image = await (await fromBlob(dsm)).getImage();
   if (image.getSamplesPerPixel() !== 1) throw Error("dsm");
   g = grid(image);
@@ -114,50 +115,85 @@ async function add(x: number, y: number) {
   if (!valid(z, image.getGDALNoData())) throw Error("outside");
   send({ type: "added", point: { ...pixel(g, c, r), z, manual: true } });
 }
+// A helper receives its file handle and geometry once, with its first job.
+function requestStrip(worker: Worker, job: StripJob) {
+  return new Promise<StripResult | null>((resolve) => {
+    function finish(result: StripResult | null) {
+      clearTimeout(timer);
+      worker.onmessage = worker.onmessageerror = worker.onerror = null;
+      resolve(result);
+    }
+    const timer = setTimeout(() => finish(null), 120_000);
+    worker.onmessage = (e) => finish(e.data);
+    worker.onmessageerror = () => finish(null);
+    worker.onerror = (e) => {
+      e.preventDefault();
+      finish(null);
+    };
+    try {
+      worker.postMessage(job);
+    } catch {
+      finish(null);
+    }
+  });
+}
+
 async function build(points: GroundPoint[]) {
   const faces = tin(basePoints(g, points, relief), cell);
   if (!faces.length) throw Error("few");
-  const rows = Math.min(256, Math.max(1, Math.floor(4_000_000 / g.width)));
-  const none = image.getGDALNoData(),
-    dtm: Blob[] = [],
-    chm: Blob[] = [];
-  let total = 0,
-    covered = 0,
-    negative = 0,
-    py = 0;
-  const terrain = new Float32Array(w * h).fill(NaN),
-    canopy = terrain.slice();
-  for (let r = 0; r < g.height; r += rows) {
-    const n = Math.min(rows, g.height - r);
-    const raw = await image.readRasters({ window: [0, r, g.width, r + n], samples: [0], interleave: true });
-    const ground = terrainStrip(g, faces, r, n, relief);
-    const heights = new Float32Array(n * g.width).fill(NODATA);
-    for (let i = 0; i < ground.length; i++) {
-      if (!valid(raw[i], none)) {
-        ground[i] = NODATA;
-        continue;
+  const context = { g, faces, relief, w, h };
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const { rows, lanes } = stripPlan(g.width, g.height, image.getTileHeight(), navigator.hardwareConcurrency, memory);
+  const dtm: Blob[] = [], chm: Blob[] = [];
+  const terrain = new Float32Array(w * h).fill(NaN), canopy = terrain.slice();
+  let total = 0, covered = 0, negative = 0, done = 0, next = 0;
+  const retry: number[] = [];
+
+  async function run(worker?: Worker) {
+    let init = worker ? { file: source, context } : undefined;
+    while (next < g.height || retry.length) {
+      const pending = retry.pop();
+      const row = pending ?? next;
+      if (pending === undefined) next += rows;
+      const count = Math.min(rows, g.height - row);
+      const result = worker
+        ? await requestStrip(worker, { row, count, init })
+        : await makeStrip(image, context, row, count);
+      if (!result) {
+        // Retire this helper. Another lane can pick up its failed strip.
+        worker?.terminate();
+        retry.push(row);
+        return;
       }
-      total++;
-      if (ground[i] === NODATA) continue;
-      covered++;
-      heights[i] = raw[i] - ground[i];
-      if (heights[i] < 0) negative++;
+      init = undefined;
+      // Completion order must never change TIFF strip order or preview positions.
+      dtm[row / rows] = result.dtm;
+      chm[row / rows] = result.chm;
+      terrain.set(result.terrain, result.start * w);
+      canopy.set(result.canopy, result.start * w);
+      total += result.total;
+      covered += result.covered;
+      negative += result.negative;
+      done += count;
+      send({ pct: Math.round((100 * done) / g.height) });
     }
-    while (py < h && Math.floor(((py + 0.5) * g.height) / h) < r + n) {
-      const offset = (Math.floor(((py + 0.5) * g.height) / h) - r) * g.width;
-      for (let px = 0; px < w; px++) {
-        const i = offset + Math.floor(((px + 0.5) * g.width) / w);
-        if (ground[i] !== NODATA) {
-          terrain[py * w + px] = ground[i];
-          canopy[py * w + px] = heights[i];
-        }
-      }
-      py++;
-    }
-    dtm.push(await compress(ground));
-    chm.push(await compress(heights));
-    send({ pct: Math.round((100 * (r + n)) / g.height) });
   }
+
+  const helpers: Worker[] = [];
+  try {
+    for (let i = 1; i < lanes; i++) {
+      try {
+        helpers.push(new Worker(new URL("./strip.ts", import.meta.url)));
+      } catch {
+        break; // Nested workers unavailable. The original worker can run alone.
+      }
+    }
+    console.info(`Ground: ${1 + helpers.length} processing lane(s), ${rows} rows per strip`);
+    await Promise.all([run(), ...helpers.map(run)]);
+  } finally {
+    for (const worker of helpers) worker.terminate();
+  }
+  if (retry.length) await run();
   if (!covered) throw Error("few");
   send({
     type: "built",
