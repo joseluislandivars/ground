@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { fromArrayBuffer } from "geotiff";
+import { fromArrayBuffer, fromFile } from "geotiff";
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
@@ -46,6 +46,8 @@ try {
   }
   await button("Interpolate DTM").click();
   await wait("Review points");
+  const source = await fromFile(root + "/DSM.tif");
+  const input = await source.getImage();
   for (const k of ["DTM", "CHM"]) {
     const bytes = await save(k + " · TIFF", k + ".tif");
     const im = await (await fromArrayBuffer(Uint8Array.from(bytes).buffer)).getImage();
@@ -53,12 +55,15 @@ try {
     assert.equal(im.getGDALNoData(), -9999);
     if (!process.env.EXAMPLE) {
       const [z] = await im.readRasters();
-      assert.equal(z[159 * 470 + 170], -9999);
-      assert.ok(Math.abs(z[50 * 470 + 50] - (k === "DTM" ? 30.01 : 0.5)) < 0.0001);
+      assert.equal(im.getWidth(), input.getWidth());
+      assert.equal(im.getHeight(), input.getHeight());
+      assert.deepEqual(im.getOrigin().slice(0, 2), input.getOrigin().slice(0, 2));
+      assert.ok(z.every(Number.isFinite));
       assert.ok(z.some((n) => n !== -9999));
     }
   }
   if (process.env.OUT) await page.screenshot({ path: process.env.OUT + "/result.jpg" });
+  await source.close();
   await button("Review points").click();
   await button("Hide points").click();
   await button("Show points").click();

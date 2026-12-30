@@ -14,13 +14,13 @@ Pause after zooming in to see a sharper window on compatible 8-bit RGB GeoTIFFs.
 
 ## Run locally
 
-Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/releases/download/v1.2.0/ground-1.2.0.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
+Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/releases/download/v1.2.1/ground-1.2.1.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
 
 The first launch needs internet access to install dependencies and, if needed, Node.js 24. The app uses the loopback address, normally [127.0.0.1:4723](http://127.0.0.1:4723). Inputs and processing stay in the browser. The satellite basemap requests tiles from Esri, which can reveal the area being viewed. Hide the basemap to work without tiles.
 
 ## Make a terrain model
 
-1. Choose a single-band DSM GeoTIFF with elevations in metres. Optionally add a matching 8-bit RGB orthomosaic GeoTIFF to help screen vegetation. Try the simulated files in [public/sample](public/sample) first.
+1. Choose a single-band DSM GeoTIFF with elevations in metres. Optionally add a matching 8-bit RGB orthomosaic GeoTIFF to help screen vegetation. Try the Cyprus files in [public/sample](public/sample) first.
 2. Select **Find ground points**. Look for exposed soil throughout the field and along its edges. Click a suspect point to remove it or click exposed soil to add a DSM sample. Use **Undo** to reverse an edit. Aim for at least 30 well-distributed points. Under closed canopy, a DSM alone can mistake a flat patch of vegetation for soil. Use aligned RGB when available and review interior points before interpolating.
 3. If Ground detects raised beds, it shows the estimated spacing and height automatically. If it detects rows but cannot estimate the bed height, it warns you and keeps ordinary point interpolation. Select **Interpolate DTM**. Check coverage, look for gaps and review negative heights. Choose **Review points** to adjust the samples and interpolate again.
 4. Save the terrain and canopy height GeoTIFFs or export the points as WGS84 GeoJSON with elevation in `elev_m`.
@@ -52,23 +52,36 @@ The model assumes a dominant spacing and one representative height. Separate fie
 - Landivar Scott, J. L., Reyes, E. J., Ramos, J. U., Bhandari, M., Landivar, J. A., & Gaona, F. M. (2026). [Unmanned Aircraft Systems (UAS) Manual. A Guide to Collecting and Processing UAS Data for Agriculture Applications](https://search.worldcat.org/search?q=bn%3A9798234008572). Texas A&M AgriLife Research and Extension Center, Corpus Christi. SCSC-PU-253, April revision, §5.8, pp. 54–55. ISBN 979-8-234-00857-2.
   Ground adapts the manual's point distribution, DSM sampling, TIN interpolation, matching grid and canopy height workflow. Automatic point selection and the connectivity rule were developed for this app.
 
-### Data and software
+### Data
 
-- Sajjad, N., Kamilaris, A., Pallides, A., & Padubidri, C. (2026). [UAV-LiDAR Dataset for High-Throughput Phenotyping of Triticale and Durum Wheat Genotypes in Athalassa, Cyprus (2024–2025)](https://doi.org/10.5281/zenodo.23529043). Zenodo, record 23529043. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-  For a development check, the March 13 RGB image was clipped with a 2 m margin and the DSM and supplied DTM were bilinearly resampled to its 1.06 cm grid. Across 80 plot polygons, mean terrain differences from the supplied DTM were −0.117 m with RGB and −0.078 m with DSM alone. This comparison does not establish independent accuracy. The preview and walkthrough show Ground’s point overlay on the cropped RGB image. The walkthrough also shows terrain and canopy heights generated in Ground. The source rasters and reference polygons are excluded from this repository. The bundled samples are synthetic.
+- Sajjad, N., Kamilaris, A., Pallides, A., & Padubidri, C. (2026). [UAV-LiDAR Dataset for High-Throughput Phenotyping of Triticale and Durum Wheat Genotypes in Athalassa, Cyprus (2024–2025)](https://doi.org/10.5281/zenodo.23529043). *Zenodo*, record 23529043. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+  The walkthrough overlays reviewed points and terrain on the cropped trial. See [sample processing](public/sample).
+
+### Software
+
 - Landivar Scott, J. L. (2026). [Trace](https://github.com/joseluislandivars/trace/tree/9c92c6f87461200ed14f17cf8bd6cc512c10d904). GitHub, revision 9c92c6f, MIT.
-  Ground adapts the launcher, map controls, visual styling and raster preview reader.
+
+  Adapts the launcher, map controls and raster previews.
+
 - Agafonkin, V., & Mapbox contributors (2026). [Delaunator](https://github.com/mapbox/delaunator), v5.1.0. Mapbox, ISC.
-  Delaunator supplies triangle indices. Ground groups connected samples, filters triangles and interpolates elevations using barycentric coordinates.
+
+  Supplies triangle indices for terrain interpolation.
+
 - Schindler, F., & contributors. [GeoTIFF.js](https://github.com/geotiffjs/geotiff.js), v3.0.5. GitHub, MIT.
-  Reads georeferencing, preview samples and full-resolution DSM strips. Ground writes the output rasters.
+
+  Reads georeferencing, previews and DSM strips.
+
 - MapLibre contributors. [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), v6.20.0. MapLibre, BSD-3-Clause.
-  Displays the imagery and editable points over [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9). Basemap tiles are for orientation only.
+
+  Displays points over [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) for orientation.
 
 ## How to cite
 
-Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground/releases/tag/v1.2.0) (v1.2.0) [Computer software].
+Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground/releases/tag/v1.2.1) (v1.2.1) [Computer software].
 
 ## Checks
+
+In an earlier development comparison on the 1.06 cm Cyprus grid, mean terrain differences against the supplied DTM over 80 plots were −0.117 m with RGB and −0.078 m with DSM alone. These figures describe that grid only.
 
 Run `npm run lint`, `npm test` and `npm run build`. With Ground running, install Chromium using `npx playwright install chromium` and run `npm run test:sample` to exercise the bundled files, point editing, interpolation and downloads.

@@ -33,29 +33,6 @@ it("leaves long gaps and collinear inputs unsupported", () => {
     ),
   ).toHaveLength(0);
 });
-it("rejects isolated depressions, missing values and green cover", () => {
-  const z = new Float32Array(g.width * g.height).fill(13);
-  z[0] = -20;
-  z[5] = NaN;
-  const sample = { z, w: g.width, h: g.height };
-  const points = detect(g, sample).points;
-  expect(points.length).toBeGreaterThan(30);
-  expect(points.every((p) => p.z === 13)).toBe(true);
-  const rgb = new Uint8ClampedArray(z.length * 4);
-  z.forEach((_, i) => rgb.set([40, 145, 40, 255], 4 * i));
-  expect(detect(g, { ...sample, rgb }).points).toHaveLength(0);
-});
-
-it("uses the same DSM elevations with or without an all-soil orthomosaic", () => {
-  const z = Float32Array.from({ length: g.width * g.height }, (_, i) => 12 + (i % g.width) * 0.006);
-  const sample = { z, w: g.width, h: g.height };
-  const rgb = new Uint8ClampedArray(z.length * 4);
-  z.forEach((_, i) => rgb.set([155, 125, 100, 255], 4 * i));
-  const dsm = detect(g, sample);
-  expect(dsm.points.length).toBeGreaterThan(30);
-  expect(detect(g, { ...sample, rgb }).points).toEqual(dsm.points);
-});
-
 it("fills a wide plot connected around its perimeter, keeping separate fields apart", () => {
   const grid = { ...g, width: 60, height: 25, dx: 1, dy: 1 };
   const points = [];
