@@ -45,3 +45,13 @@ it("rejects isolated depressions, missing values and green cover", () => {
   z.forEach((_, i) => rgb.set([40, 145, 40, 255], 4 * i));
   expect(detect(g, { ...sample, rgb }).points).toHaveLength(0);
 });
+
+it("uses the same DSM elevations with or without an all-soil orthomosaic", () => {
+  const z = Float32Array.from({ length: g.width * g.height }, (_, i) => 12 + (i % g.width) * 0.006);
+  const sample = { z, w: g.width, h: g.height };
+  const rgb = new Uint8ClampedArray(z.length * 4);
+  z.forEach((_, i) => rgb.set([155, 125, 100, 255], 4 * i));
+  const dsm = detect(g, sample);
+  expect(dsm.points.length).toBeGreaterThan(30);
+  expect(detect(g, { ...sample, rgb }).points).toEqual(dsm.points);
+});

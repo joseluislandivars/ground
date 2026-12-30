@@ -237,7 +237,7 @@ export default function Ground() {
                 setRgb(null);
               }}
             />
-            {!grid && <p>{t("Use a UTM surface model in metres. Add RGB to help identify bare soil.")}</p>}
+            {!grid && <p>{t("Use a UTM DSM in metres. RGB helps find and review bare soil. All elevations come from the DSM.")}</p>}
           </fieldset>
           {grid && (
             <div className="border-t border-black/5 px-4 py-3 grid gap-2">

@@ -10,8 +10,7 @@ function quantile(sorted: number[], q: number) {
   return sorted[Math.floor((sorted.length - 1) * q)];
 }
 
-// Choose an actual DSM sample near the local lower quartile, not the
-// lowest pixel. Reject rough patches and large departures from nearby cells.
+// RGB only screens candidates. Use the same low DSM percentile for both paths.
 export function detect(g: Grid, { w, h, z, rgb }: Sample) {
   const cell = Math.max(3, Math.max(g.width * g.dx, g.height * g.dy) / 85);
   const nx = Math.min(w, Math.max(1, Math.ceil((g.width * g.dx) / cell)));
@@ -49,7 +48,7 @@ export function detect(g: Grid, { w, h, z, rgb }: Sample) {
         }
       if (candidates.length < Math.max(3, (x1 - x0) * (y1 - y0) * 0.025)) continue;
       candidates.sort((a, b) => z[a] - z[b]);
-      const level = z[quantile(candidates, rgb ? 0.35 : 0.15)];
+      const level = z[quantile(candidates, 0.15)];
       const cx = col === 0 ? x0 : col === nx - 1 ? x1 - 1 : (x0 + x1) / 2;
       const cy = row === 0 ? y0 : row === ny - 1 ? y1 - 1 : (y0 + y1) / 2;
       let best = -1,
