@@ -22,7 +22,7 @@ export function LocalRun() {
         <p>{t("Your browser uses this computer’s memory and processor. For large fields, use a desktop and close unused tabs.")}</p>
         {!local && <>
           <p>
-            <a className="text-blue underline" href="https://github.com/joseluislandivars/ground/releases/download/v1.2.7/ground-1.2.7.zip">{t("Download ZIP")}</a>
+            <a className="text-blue underline" href="https://github.com/joseluislandivars/ground/releases/download/v1.2.8/ground-1.2.8.zip">{t("Download ZIP")}</a>
           </p>
           <p>{t("Extract the ZIP. On macOS, open Terminal in the extracted folder and run bash start.sh. On Windows, double-click Start.cmd. Keep the terminal open and use the address it shows.")}</p>
         </>}

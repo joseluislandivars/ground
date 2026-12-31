@@ -1,5 +1,6 @@
 "use client";
 import { watchDetail } from "@/lib/detail";
+import { applyRasterZoom } from "@/lib/raster-zoom";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Map, ScaleControl, setWorkerUrl, LngLatBounds, type MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
@@ -103,6 +104,7 @@ export function Field({
     if (!map || !url || !grid) return;
     map.addSource("surface", { type: "image", url, coordinates: corners(grid) });
     map.addLayer({ id: "surface", type: "raster", source: "surface", paint: { "raster-fade-duration": 0 } }, "points");
+    applyRasterZoom(map, grid);
     return () => {
       if (map.getStyle()?.layers) {
         if (map.getLayer("surface")) map.removeLayer("surface");
@@ -113,6 +115,17 @@ export function Field({
   useEffect(() => {
     if (detailFile && map && grid && url) return watchDetail(map, detailFile, corners(grid), "surface", grid, url);
   }, [detailFile, grid, url, map]);
+  useEffect(() => {
+    if (!map || !grid) return;
+    const sync = () => applyRasterZoom(map, grid);
+    sync();
+    map.on("zoom", sync);
+    map.on("resize", sync);
+    return () => {
+      map.off("zoom", sync);
+      map.off("resize", sync);
+    };
+  }, [map, grid, url]);
   useEffect(() => {
     if (!map) return;
     const crs = grid && projection(grid);
