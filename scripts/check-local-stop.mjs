@@ -50,6 +50,9 @@ try {
 
   await stopServer(server);
   await page.getByText("Ground stopped running").waitFor({ timeout: 12000 });
+  const banner = page.getByRole("alert");
+  assert.equal(await banner.locator("svg").count(), 1);
+  assert.equal(await banner.getByRole("button", { name: "Reload page", exact: true }).evaluate((button) => getComputedStyle(button).backgroundColor), "rgb(220, 38, 38)");
   await page.getByText("Stopped", { exact: true }).first().waitFor({ timeout: 12000 });
   assert.equal(await page.getByRole("button", { name: "Stopped", exact: true }).isDisabled(), true);
   assert.equal(await page.locator("input[type=file]").first().isDisabled(), true);
