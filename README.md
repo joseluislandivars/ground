@@ -14,7 +14,7 @@ Pause after zooming in to see a sharper window on compatible 8-bit RGB GeoTIFFs.
 
 ## Run locally
 
-Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/releases/download/v1.2.4/ground-1.2.4.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
+Download and extract the [Ground ZIP](https://github.com/joseluislandivars/ground/releases/download/v1.2.5/ground-1.2.5.zip), or clone the repository. On Windows, double-click `Start.cmd`. On macOS or Linux, run `bash start.sh` in the extracted folder. Keep the terminal open while working. Press Ctrl+C to stop.
 
 The first launch needs internet access to install dependencies and, if needed, Node.js 24. The app uses the loopback address, normally [127.0.0.1:4723](http://127.0.0.1:4723). Inputs and processing stay in the browser. The satellite basemap requests tiles from Esri, which can reveal the area being viewed. Hide the basemap to work without tiles.
 
@@ -78,7 +78,7 @@ The model assumes a dominant spacing and one representative height. Separate fie
 
 ## How to cite
 
-Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground/releases/tag/v1.2.4) (v1.2.4) [Computer software].
+Landivar Scott, J. L. (2026). [Ground](https://github.com/joseluislandivars/ground/releases/tag/v1.2.5) (v1.2.5) [Computer software].
 
 ## Checks
 

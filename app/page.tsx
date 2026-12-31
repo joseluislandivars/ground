@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import { Info, X, Undo2 } from "lucide-react";
 import { useDocumentLanguage, useT } from "@/components/locale";
 import { LocalRun } from "@/components/local-run";
+import { useLocalServerStopped } from "@/components/local-server-status";
 import { Field, projection } from "@/components/map/field";
 import { inspect } from "@/lib/inspect";
 import type { Grid, GroundPoint } from "@/lib/terrain";
@@ -103,6 +104,7 @@ function paint(rgba: Uint8ClampedArray, w: number, h: number, lo?: number, hi?: 
 export default function Ground() {
   useDocumentLanguage();
   const t = useT();
+  const stopped = useLocalServerStopped();
   const [dsm, setDsm] = useState<File | null>(null),
     [rgb, setRgb] = useState<File | null>(null);
   const [dsmGrid, setDsmGrid] = useState<Grid>();
@@ -192,8 +194,14 @@ export default function Ground() {
       if (previewWorker.current === job) previewWorker.current = null;
     };
   }, [dsm, dsmGrid]);
+  useEffect(() => {
+    if (!stopped) return;
+    worker.current?.terminate();
+    worker.current = null;
+    setBusy(false);
+  }, [stopped]);
   function run(type: "detect" | "build" | "add", x?: number, y?: number) {
-    if (!dsm || busy || !ready) return;
+    if (!dsm || busy || !ready || stopped) return;
     if (type === "detect") {
       clear();
       worker.current = new Worker(new URL("../workers/ground.ts", import.meta.url));
@@ -262,7 +270,7 @@ export default function Ground() {
       base + "_ground.geojson",
     );
   }
-  const edit = !!grid && !result && !busy && visible;
+  const edit = !!grid && !result && !busy && visible && !stopped;
   return (
     <main className="relative h-dvh">
       <Field
@@ -281,7 +289,7 @@ export default function Ground() {
             <span className="text-xs text-muted">{t("Files stay in this browser.")}</span>
           </div>
           <LocalRun />
-          <fieldset disabled={busy} className="grid gap-1 px-4 py-2">
+          <fieldset disabled={busy || stopped} className="grid gap-1 px-4 py-2">
             <FileSlot
               label="DSM"
               hint={t(errors.dsm)}
@@ -378,17 +386,17 @@ export default function Ground() {
                     {t("Check wide spans between points. Areas outside the mesh stay NoData. CHM keeps negative values.")}
                   </p>
                   <div className="flex gap-1">
-                    <button className="chip flex-1" onClick={() => downloadBlob(result.dtm, base + "_dtm.tif")}>
+                    <button className="chip flex-1" disabled={stopped} onClick={() => downloadBlob(result.dtm, base + "_dtm.tif")}>
                       DTM · TIFF
                     </button>
-                    <button className="chip flex-1" onClick={() => downloadBlob(result.chm, base + "_chm.tif")}>
+                    <button className="chip flex-1" disabled={stopped} onClick={() => downloadBlob(result.chm, base + "_chm.tif")}>
                       CHM · TIFF
                     </button>
                   </div>
                 </>
               )}
               {!!points.length && (
-                <button className="text-blue text-xs text-left w-fit" onClick={savePoints}>
+                <button className="text-blue text-xs text-left w-fit" disabled={stopped} onClick={savePoints}>
                   {t("Save points")} · GeoJSON
                 </button>
               )}
@@ -400,13 +408,18 @@ export default function Ground() {
             </p>
           )}
           <div className="px-4 pb-3 pt-1">
-            {busy ? (
+            {stopped ? (
+              <button className="primary" disabled>
+                {t("Stopped")}
+              </button>
+            ) : busy ? (
               <button className="primary" onClick={clear}>
                 {t("Stop")} · {pct}%
               </button>
             ) : result ? (
               <button
                 className="primary"
+                disabled={stopped}
                 onClick={() => {
                   setResult(undefined);
                   setLayers(({ DSM, RGB }): Record<string, Layer> => (RGB ? { DSM, RGB } : { DSM }));
@@ -419,7 +432,7 @@ export default function Ground() {
             ) : (
               <button
                 className="primary"
-                disabled={!ready || (!!grid && points.length < 3)}
+                disabled={stopped || !ready || (!!grid && points.length < 3)}
                 onClick={() => run(grid ? "build" : "detect")}
               >
                 {t(grid ? "Interpolate DTM" : "Find ground points")}
